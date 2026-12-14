@@ -10,7 +10,7 @@ trial account.
 | --- | --- |
 | `data/*.csv` | Bronze tables as CSVs: `accounts`, `products`, `subscriptions`, plus `dim_month`. Same data as `load_bronze.sql`. |
 | `load_bronze.sql` | Paste-and-run script that creates the `sv_series` database and loads the data. Run this first. |
-| `part1/part1.sql` | Part 1: the naive view, the curated fact table, the certified view, and PASS/FAIL checks. |
+| `part1/part1.sql` | Part 1: the raw view, the curated fact table, the certified view, and PASS/FAIL checks. |
 | `part2/part2.sql` | Part 2: silver dimensions and fact, the `sv_revenue` topic view, a gold table built from it, and checks. |
 
 More part folders get added as the series publishes. Each one lists what it needs at the top
@@ -31,19 +31,19 @@ Later parts add new tables. They never modify existing ones.
    Finance excludes them from MRR.
 4. **Grain.** Subscriptions run for many months. Summing MRR across months is meaningless.
 
-## MRR for September 2026, naive vs. certified
+## MRR for September 2026, raw vs. certified
 
-| Segment | Naive MRR | Certified MRR | Paying accounts |
+| Segment | Raw MRR | Certified MRR | Paying accounts |
 | --- | ---: | ---: | ---: |
 | Enterprise | 638,484 | 144,267 | 8 |
 | Mid-Market | 166,432 | 27,344 | 10 |
 | SMB | 6,362 | 1,874 | 13 |
 
-Naive = `SUM(amount)` over active subscriptions, grouped by the segment of the account the
+Raw = `SUM(amount)` over active subscriptions, grouped by the segment of the account the
 subscription is attached to, nothing excluded. Certified = legacy rows divided by 12, rolled up
 to the parent account, internal and reseller excluded.
 
-Summing the naive number across July, August, and September gives 2,434,382. That number
+Summing the raw number across July, August, and September gives 2,434,382. That number
 means nothing.
 
 ## Running it in Snowflake

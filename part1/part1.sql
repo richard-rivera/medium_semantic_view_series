@@ -4,8 +4,8 @@
 
 USE DATABASE sv_series;
 
--- 1. The naive view, straight over bronze -------------------------------------
-CREATE OR REPLACE SEMANTIC VIEW semantic.sales_naive
+-- 1. The raw view, straight over bronze ---------------------------------------
+CREATE OR REPLACE SEMANTIC VIEW semantic.sales_raw
   TABLES (
     subscriptions AS bronze.subscriptions PRIMARY KEY (subscription_id),
     accounts      AS bronze.accounts      PRIMARY KEY (account_id)
@@ -68,10 +68,10 @@ CREATE OR REPLACE SEMANTIC VIEW semantic.sales_finance
   )
   AI_SQL_GENERATION 'MRR is a point-in-time balance. When a user asks for MRR over a period, return the value for the last month in the period, never a sum across months.';
 
--- 4. Check: naive vs. certified, September 2026 ----------------------------------
-WITH naive AS (
+-- 4. Check: raw vs. certified, September 2026 ------------------------------------
+WITH raw_view AS (
   SELECT * FROM SEMANTIC_VIEW(
-    semantic.sales_naive
+    semantic.sales_raw
     DIMENSIONS accounts.segment
     METRICS subscriptions.mrr
     WHERE subscriptions.start_month <= '2026-09-01'
@@ -91,22 +91,22 @@ expected AS (
     ('Enterprise', 638484, 144267,  8),
     ('Mid-Market', 166432,  27344, 10),
     ('SMB',          6362,   1874, 13)
-  AS v(segment, naive_mrr, certified_mrr, paying_accounts)
+  AS v(segment, raw_mrr, certified_mrr, paying_accounts)
 )
 SELECT e.segment,
-       n.mrr             AS naive_mrr,
+       n.mrr             AS raw_mrr,
        c.total_mrr       AS certified_mrr,
        c.paying_accounts,
-       IFF(ROUND(n.mrr) = e.naive_mrr
+       IFF(ROUND(n.mrr) = e.raw_mrr
            AND ROUND(c.total_mrr) = e.certified_mrr
            AND c.paying_accounts = e.paying_accounts, 'PASS', 'FAIL') AS check_result
 FROM expected e
-LEFT JOIN naive n ON n.segment = e.segment
+LEFT JOIN raw_view n ON n.segment = e.segment
 LEFT JOIN cert  c ON c.segment = e.segment
 ORDER BY e.segment;
 
--- 5. Check: the grain mistake (naive MRR added up across Q3 2026) -----------------
-SELECT SUM(s.amount) AS naive_q3_sum,
+-- 5. Check: the grain mistake (raw MRR added up across Q3 2026) -------------------
+SELECT SUM(s.amount) AS raw_q3_sum,
        IFF(SUM(s.amount) = 2434382, 'PASS', 'FAIL') AS check_result
 FROM bronze.subscriptions s
 JOIN silver.dim_month d
